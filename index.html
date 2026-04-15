@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>VeeGo VPN</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0f2a 0%, #0a1a3a 50%, #0a0f2a 100%);
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+            color: #ffffff;
+            padding: 16px;
+        }
+
+        .app-container {
+            max-width: 500px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .glow-effect {
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 30% 40%, rgba(0,100,255,0.15) 0%, transparent 60%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .balance-card {
+            background: rgba(0, 100, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 40px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid rgba(0, 100, 255, 0.3);
+        }
+
+        .balance-icon { font-size: 20px; }
+        .balance-value { font-size: 18px; font-weight: bold; color: #00ccff; }
+
+        .language-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            border-radius: 40px;
+            padding: 8px 16px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .language-btn:active { transform: scale(0.95); }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        .hero-icon { font-size: 64px; margin-bottom: 8px; animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .hero-title { font-size: 28px; font-weight: 700; background: linear-gradient(90deg, #ffffff, #00ccff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .hero-subtitle { font-size: 14px; opacity: 0.7; margin-top: 8px; }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 60px;
+            padding: 4px;
+        }
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 12px;
+            border-radius: 60px;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn.active { background: linear-gradient(90deg, #0066FF, #0099FF); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .tariffs-grid { display: flex; flex-direction: column; gap: 16px; }
+        .tariff-card { position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+        .tariff-card.popular { border: 2px solid #00ccff; background: rgba(0, 100, 255, 0.1); }
+        .popular-badge { position: absolute; top: -12px; right: 20px; background: linear-gradient(90deg, #ff8800, #ff4400); padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .tariff-icon { font-size: 32px; }
+        .tariff-name { font-size: 18px; font-weight: 600; }
+        .tariff-price { font-size: 24px; font-weight: bold; color: #00ccff; }
+        .tariff-desc { font-size: 12px; opacity: 0.6; width: 100%; margin-top: 8px; }
+        .tariff-save { font-size: 11px; color: #00ff88; }
+        .btn-primary {
+            background: linear-gradient(90deg, #0066FF, #0099FF);
+            border: none;
+            border-radius: 16px;
+            padding: 12px 20px;
+            font-weight: 600;
+            font-size: 14px;
+            color: white;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+        .btn-primary:active { transform: scale(0.97); }
+
+        .wheel-container { text-align: center; padding: 20px 0; }
+        #wheelCanvas { width: 300px; height: 300px; margin: 0 auto 20px; border-radius: 50%; box-shadow: 0 0 30px rgba(0, 100, 255, 0.3); }
+        .spin-btn {
+            background: linear-gradient(90deg, #ff8800, #ff4400);
+            border: none;
+            border-radius: 60px;
+            padding: 16px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            margin-bottom: 20px;
+            transition: transform 0.1s;
+        }
+        .spin-btn:active { transform: scale(0.96); }
+        .spin-info { background: rgba(255, 255, 255, 0.05); border-radius: 20px; padding: 12px; font-size: 14px; }
+        .stars-cost {
+            background: rgba(0, 100, 255, 0.3);
+            border-radius: 20px;
+            padding: 8px 16px;
+            display: inline-block;
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+
+        .referral-stats { display: flex; justify-content: space-around; margin-bottom: 20px; text-align: center; }
+        .stat-value { font-size: 32px; font-weight: bold; color: #00ccff; display: block; }
+        .stat-label { font-size: 12px; opacity: 0.7; }
+        .ref-link-box { display: flex; gap: 8px; margin-top: 12px; }
+        .ref-link-box input { flex: 1; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px; color: white; font-size: 12px; font-family: monospace; }
+        .copy-btn { background: rgba(0, 100, 255, 0.5); border: none; border-radius: 12px; padding: 0 16px; font-size: 18px; cursor: pointer; }
+        .referral-info { text-align: center; padding: 16px; background: rgba(0, 255, 136, 0.1); border-radius: 20px; font-size: 14px; margin-top: 16px; }
+
+        .profile-stats { display: flex; flex-direction: column; gap: 16px; }
+        .profile-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active { display: flex; }
+        .modal-content { width: 90%; max-width: 320px; text-align: center; }
+        .lang-options { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+        .lang-option { background: rgba(255, 255, 255, 0.1); border: none; border-radius: 60px; padding: 12px; color: white; font-size: 16px; cursor: pointer; }
+        .close-modal-btn { background: rgba(255, 255, 255, 0.1); border: none; border-radius: 60px; padding: 10px; color: white; cursor: pointer; }
+
+        .toast { position: fixed; bottom: 30px; left: 20px; right: 20px; background: #00ccff; color: #0a0f2a; padding: 12px; border-radius: 16px; text-align: center; font-weight: bold; z-index: 1100; animation: fadeInUp 0.3s ease; display: none; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+<div class="glow-effect"></div>
+<div class="app-container">
+    <div class="header">
+        <div class="balance-card"><span class="balance-icon">⭐</span><span class="balance-value" id="userBalance">0</span><span>бонусов</span></div>
+        <button class="language-btn" id="langBtn">🌐 <span id="currentLang">Русский</span></button>
+    </div>
+    <div class="hero"><div class="hero-icon">🛡️</div><h1 class="hero-title" id="heroTitle">VeeGo VPN</h1><p class="hero-subtitle" id="heroSubtitle">Ваша конфиденциальность — наш приоритет</p></div>
+    <div class="tabs"><button class="tab-btn active" data-tab="tariffs" id="tabTariffs">📋 Тарифы</button><button class="tab-btn" data-tab="wheel" id="tabWheel">🎡 Колесо</button><button class="tab-btn" data-tab="referral" id="tabReferral">👥 Рефералы</button><button class="tab-btn" data-tab="profile" id="tabProfile">👤 Профиль</button></div>
+
+    <div class="tab-content active" id="tariffsTab">
+        <div class="tariffs-grid">
+            <div class="tariff-card glass-card">
+                <div class="tariff-icon">📱</div>
+                <h3 class="tariff-name">1 месяц</h3>
+                <div class="tariff-price">150 ₽</div>
+                <div class="tariff-desc">5 устройств • Безлимит</div>
+                <div class="tariff-save">🎁 +5 бонусов</div>
+                <button class="btn-primary buy-btn" data-price="150" data-days="30" data-bonus="5">Купить</button>
+            </div>
+            <div class="tariff-card glass-card popular">
+                <div class="popular-badge">🔥 Выгодно</div>
+                <div class="tariff-icon">⚡</div>
+                <h3 class="tariff-name">2 месяца</h3>
+                <div class="tariff-price">350 ₽</div>
+                <div class="tariff-desc">5 устройств • Безлимит</div>
+                <div class="tariff-save">🎁 +15 бонусов</div>
+                <button class="btn-primary buy-btn" data-price="350" data-days="60" data-bonus="15">Купить</button>
+            </div>
+            <div class="tariff-card glass-card">
+                <div class="tariff-icon">💎</div>
+                <h3 class="tariff-name">1 год</h3>
+                <div class="tariff-price">1 000 ₽</div>
+                <div class="tariff-desc">5 устройств • Безлимит</div>
+                <div class="tariff-save">🎁 +50 бонусов</div>
+                <button class="btn-primary buy-btn" data-price="1000" data-days="365" data-bonus="50">Купить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-content" id="wheelTab">
+        <div class="wheel-container">
+            <div class="stars-cost">⭐ 15 Telegram Stars за вращение</div>
+            <canvas id="wheelCanvas" width="300" height="300"></canvas>
+            <button class="spin-btn" id="spinBtn">🎡 Крутить за 15 Stars!</button>
+            <div class="spin-info"><p id="spinMessage">Крутите колесо и выигрывайте призы!</p></div>
+        </div>
+    </div>
+
+    <div class="tab-content" id="referralTab">
+        <div class="referral-stats glass-card"><div class="stat-item"><span class="stat-value" id="refCount">0</span><span class="stat-label">Приглашено друзей</span></div><div class="stat-item"><span class="stat-value" id="refEarned">0</span><span class="stat-label">Заработано (бонусов)</span></div></div>
+        <div class="glass-card"><p class="ref-link-label">Ваша реферальная ссылка:</p><div class="ref-link-box"><input type="text" id="refLink" readonly><button class="copy-btn" id="copyRefLink">📋</button></div></div>
+        <div class="referral-info"><p>🎁 Приглашай друзей и получай <strong>15% бонусами</strong> от их платежей!</p></div>
+    </div>
+
+    <div class="tab-content" id="profileTab">
+        <div class="glass-card profile-stats">
+            <div class="profile-row"><span>👤 Telegram ID:</span><span id="profileUserId">-</span></div>
+            <div class="profile-row"><span>⭐ Бонусов на балансе:</span><span id="profileBalance">0</span></div>
+            <div class="profile-row"><span>👥 Приглашено друзей:</span><span id="profileRefCount">0</span></div>
+            <div class="profile-row"><span>💰 Заработано реферально:</span><span id="profileRefEarned">0</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="langModal"><div class="modal-content glass-card"><h3>Выберите язык</h3><div class="lang-options"><button class="lang-option" data-lang="ru">🇷🇺 Русский</button><button class="lang-option" data-lang="en">🇬🇧 English</button><button class="lang-option" data-lang="uz">🇺🇿 O'zbekcha</button><button class="lang-option" data-lang="kk">🇰🇿 Қазақша</button></div><button class="close-modal-btn">Закрыть</button></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    // ========== ПЕРЕВОДЫ ==========
+    const translations = {
+        ru: { heroTitle: "VeeGo VPN", heroSubtitle: "Ваша конфиденциальность — наш приоритет", tariff1: "1 месяц", tariff2: "2 месяца", tariff3: "1 год", spinMessage: "Крутите колесо и выигрывайте призы!", refInfo: "Приглашай друзей и получай 15% бонусами от их платежей!", copySuccess: "Ссылка скопирована!", tabTariffs: "📋 Тарифы", tabWheel: "🎡 Колесо", tabReferral: "👥 Рефералы", tabProfile: "👤 Профиль" },
+        en: { heroTitle: "VeeGo VPN", heroSubtitle: "Your privacy is our priority", tariff1: "1 month", tariff2: "2 months", tariff3: "1 year", spinMessage: "Spin the wheel and win prizes!", refInfo: "Invite friends and get 15% bonus from their payments!", copySuccess: "Link copied!", tabTariffs: "📋 Plans", tabWheel: "🎡 Wheel", tabReferral: "👥 Referrals", tabProfile: "👤 Profile" },
+        uz: { heroTitle: "VeeGo VPN", heroSubtitle: "Maxfiyligingiz bizning ustuvorligimiz", tariff1: "1 oy", tariff2: "2 oy", tariff3: "1 yil", spinMessage: "G'ildirakni aylantiring va sovrinlarni yutib oling!", refInfo: "Do'stlaringizni taklif qiling va to'lovlaridan 15% bonus oling!", copySuccess: "Havola nusxalandi!", tabTariffs: "📋 Tariflar", tabWheel: "🎡 G'ildirak", tabReferral: "👥 Referallar", tabProfile: "👤 Profil" },
+        kk: { heroTitle: "VeeGo VPN", heroSubtitle: "Сіздің құпиялығыңыз - біздің басымдығымыз", tariff1: "1 ай", tariff2: "2 ай", tariff3: "1 жыл", spinMessage: "Дөңгелекті айналдырып, жүлделерді ұтып алыңыз!", refInfo: "Достарыңызды шақырып, төлемдерінен 15% бонус алыңыз!", copySuccess: "Сілтеме көшірілді!", tabTariffs: "📋 Тарифтер", tabWheel: "🎡 Дөңгелек", tabReferral: "👥 Рефералдар", tabProfile: "👤 Профиль" }
+    };
+
+    // ========== ДАННЫЕ ПОЛЬЗОВАТЕЛЯ ==========
+    let currentLang = 'ru';
+    let userBalance = 0;
+    let referralCount = 0;
+    let referralEarned = 0;
+    let userId = tg.initDataUnsafe?.user?.id || Math.floor(Math.random() * 1000000);
+
+    const prizes = [
+        { label: '🎁 1 месяц VeeGo VPN', value: 'subscription_1month', weight: 3, color: '#8B5CF6', isSubscription: true, months: 1 },
+        { label: '💰 +150 бонусов', value: 150, weight: 10, color: '#10B981', isBonus: true },
+        { label: '💎 2 месяца VeeGo VPN', value: 'subscription_2month', weight: 1, color: '#EC4899', isSubscription: true, months: 2 },
+        { label: '⭐ +50 бонусов', value: 50, weight: 45, color: '#3B82F6', isBonus: true },
+        { label: '😢 К сожалению, ничего', value: 0, weight: 41, color: '#6B7280', isNothing: true }
+    ];
+
+    let wheelCanvas, ctx, currentRotation = 0, isSpinning = false;
+
+    function loadData() {
+        const saved = localStorage.getItem(`veeGo_${userId}`);
+        if (saved) {
+            const data = JSON.parse(saved);
+            userBalance = data.balance ?? 0;
+            referralCount = data.referralCount ?? 0;
+            referralEarned = data.referralEarned ?? 0;
+        }
+        updateUI();
+    }
+    function saveData() {
+        const data = { balance: userBalance, referralCount, referralEarned };
+        localStorage.setItem(`veeGo_${userId}`, JSON.stringify(data));
+    }
+    function updateUI() {
+        document.getElementById('userBalance').textContent = userBalance;
+        document.getElementById('refCount').textContent = referralCount;
+        document.getElementById('refEarned').textContent = referralEarned;
+        document.getElementById('profileBalance').textContent = userBalance;
+        document.getElementById('profileRefCount').textContent = referralCount;
+        document.getElementById('profileRefEarned').textContent = referralEarned;
+        document.getElementById('profileUserId').textContent = userId;
+        const refLink = `https://t.me/VeeGoVPNBot?start=ref_${userId}`;
+        document.getElementById('refLink').value = refLink;
+    }
+
+    function drawWheel() {
+        const size = 300, cx = size/2, cy = size/2, r = size/2 - 5;
+        ctx.clearRect(0, 0, size, size);
+        const angleStep = (Math.PI * 2) / prizes.length;
+        for (let i = 0; i < prizes.length; i++) {
+            const start = currentRotation + i * angleStep;
+            const end = start + angleStep;
+            ctx.beginPath(); ctx.arc(cx, cy, r, start, end); ctx.lineTo(cx, cy);
+            ctx.fillStyle = prizes[i].color; ctx.fill();
+            ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(start + angleStep/2);
+            ctx.textAlign = 'center'; ctx.fillStyle = 'white'; ctx.font = 'bold 10px sans-serif';
+            let shortText = prizes[i].label.split(' ')[0];
+            ctx.fillText(shortText, r * 0.7, 5);
+            ctx.restore();
+        }
+        ctx.beginPath(); ctx.moveTo(cx - 15, 10); ctx.lineTo(cx, 0); ctx.lineTo(cx + 15, 10); ctx.fillStyle = '#ff4400'; ctx.fill();
+    }
+    
+    function showToast(msg, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.style.background = isError ? '#ff4444' : '#00ccff';
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 2500);
+    }
+
+    function buySubscription(price, days, bonusAmount, name) {
+        showToast(`💳 Заказ ${name} на ${price} ₽ отправлен боту!`, false);
+        tg.sendData(JSON.stringify({
+            action: 'buy_subscription',
+            price: price,
+            days: days,
+            name: name,
+            bonus: bonusAmount,
+            userId: userId
+        }));
+        userBalance += bonusAmount;
+        saveData();
+        updateUI();
+        showToast(`✅ Начислено ${bonusAmount} бонусов!`, false);
+    }
+
+    function copyRefLink() {
+        const input = document.getElementById('refLink');
+        input.select();
+        document.execCommand('copy');
+        showToast(translations[currentLang].copySuccess);
+    }
+
+    function applyLang(lang) {
+        currentLang = lang;
+        const t = translations[lang];
+        document.getElementById('heroTitle').textContent = t.heroTitle;
+        document.getElementById('heroSubtitle').textContent = t.heroSubtitle;
+        document.querySelectorAll('.tariff-name')[0].textContent = t.tariff1;
+        document.querySelectorAll('.tariff-name')[1].textContent = t.tariff2;
+        document.querySelectorAll('.tariff-name')[2].textContent = t.tariff3;
+        document.getElementById('spinMessage').textContent = t.spinMessage;
+        document.getElementById('tabTariffs').innerHTML = t.tabTariffs;
+        document.getElementById('tabWheel').innerHTML = t.tabWheel;
+        document.getElementById('tabReferral').innerHTML = t.tabReferral;
+        document.getElementById('tabProfile').innerHTML = t.tabProfile;
+        document.querySelector('.referral-info p').innerHTML = t.refInfo;
+        document.getElementById('currentLang').textContent = { ru:'Русский', en:'English', uz:"O'zbekcha", kk:'Қазақша' }[lang];
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        wheelCanvas = document.getElementById('wheelCanvas');
+        ctx = wheelCanvas.getContext('2d');
+        loadData();
+        const userLang = tg.initDataUnsafe?.user?.language_code || 'ru';
+        if (['ru','en','uz','kk'].includes(userLang)) applyLang(userLang);
+        else applyLang('ru');
+        drawWheel();
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tabId = btn.getAttribute('data-tab');
+                document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(`${tabId}Tab`).classList.add('active');
+                if (tabId === 'wheel') drawWheel();
+                if (tabId === 'profile') updateUI();
+            });
+        });
+
+        document.querySelectorAll('.buy-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const price = parseInt(btn.dataset.price);
+                const days = parseInt(btn.dataset.days);
+                const bonus = parseInt(btn.dataset.bonus);
+                let name = price === 150 ? '1 месяц' : (price === 350 ? '2 месяца' : '1 год');
+                buySubscription(price, days, bonus, name);
+            });
+        });
+
+        document.getElementById('spinBtn').addEventListener('click', () => {
+            showToast('🎡 Колесо удачи: оплата 15 Stars (в разработке)', false);
+        });
+
+        document.getElementById('copyRefLink').addEventListener('click', copyRefLink);
+        document.getElementById('langBtn').addEventListener('click', () => document.getElementById('langModal').classList.add('active'));
+        document.querySelectorAll('.lang-option').forEach(opt => {
+            opt.addEventListener('click', (e) => {
+                applyLang(e.target.dataset.lang);
+                document.getElementById('langModal').classList.remove('active');
+            });
+        });
+        document.querySelector('.close-modal-btn').addEventListener('click', () => document.getElementById('langModal').classList.remove('active'));
+    });
+</script>
+</body>
+</html>
